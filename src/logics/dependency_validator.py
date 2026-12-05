@@ -9,18 +9,19 @@ class entity_dependency_validator:
     """
 
     @staticmethod
-    def validate_delete(entity_id: str, storage: storage_manager) -> list[str]:
+    def validate_delete(entity_id: str, storage: storage_manager, include_recipe_rows_nomenclature: bool = False) -> list[str]:
         """
         Проверяет наличие ссылок на entity_id во всех коллекциях хранилища.
 
         Атрибуты, по которым ведётся поиск ссылок, определяются через getattr:
         - nomenclature_model: .group.id, .range.id, .recipe.id
-        - recipe_model: .target_nomenclature.id, строки .rows[].nomenclature.id
-        - recipe_row_model: .range.id
+        - recipe_model: .target_nomenclature.id
+        - recipe_row_model: .range.id (и .nomenclature.id при include_recipe_rows_nomenclature=True)
         - settings_model: .company.id
 
         :param entity_id: Идентификатор удаляемой сущности.
         :param storage: Экземпляр storage_manager.
+        :param include_recipe_rows_nomenclature: Учитывать ссылки в строках рецепта (для смены id).
         :return: Список описаний найденных зависимостей (пустой — удаление безопасно).
         """
         dependencies = []
@@ -28,13 +29,20 @@ class entity_dependency_validator:
         for key in list(storage.data.keys()):
             collection = storage.collection(key)
             for item in collection:
-                deps = entity_dependency_validator._check_item(item, entity_id)
+                deps = entity_dependency_validator._check_item(item, entity_id, include_recipe_rows_nomenclature)
                 dependencies.extend(deps)
 
         return dependencies
 
     @staticmethod
-    def _check_item(item, entity_id: str) -> list[str]:
+    def validate_id_change(entity_id: str, storage: storage_manager) -> list[str]:
+        """
+        Проверяет наличие всех ссылок на entity_id (включая строки рецептов) перед сменой идентификатора.
+        """
+        return entity_dependency_validator.validate_delete(entity_id, storage, include_recipe_rows_nomenclature=True)
+
+    @staticmethod
+    def _check_item(item, entity_id: str, include_recipe_rows_nomenclature: bool = False) -> list[str]:
         """
         Проверяет один объект хранилища на наличие ссылок на entity_id.
         Использует getattr для интроспекции полей без проверки типов через isinstance.
@@ -87,12 +95,13 @@ class entity_dependency_validator:
             for row in rows:
                 row_name = getattr(row, "name", str(row))
 
-                row_nom = getattr(row, "nomenclature", None)
-                if row_nom is not None and getattr(row_nom, "id", None) == entity_id:
-                    recipe_name = getattr(item, "name", str(item))
-                    found.append(
-                        f"Рецепт '{recipe_name}': строка '{row_name}' ссылается на номенклатуру с id={entity_id}"
-                    )
+                if include_recipe_rows_nomenclature:
+                    row_nom = getattr(row, "nomenclature", None)
+                    if row_nom is not None and getattr(row_nom, "id", None) == entity_id:
+                        recipe_name = getattr(item, "name", str(item))
+                        found.append(
+                            f"Рецепт '{recipe_name}': строка '{row_name}' ссылается на номенклатуру с id={entity_id}"
+                        )
 
                 row_range = getattr(row, "range", None)
                 if row_range is not None and getattr(row_range, "id", None) == entity_id:

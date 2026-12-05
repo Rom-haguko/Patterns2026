@@ -1,3 +1,4 @@
+import copy
 import pytest
 from main import api
 from src.logics.storage_manager import storage_manager
@@ -39,7 +40,7 @@ def client():
     manager = storage_manager()
     s_mgr = settings_manager()
     saved_settings = s_mgr.settings
-    snapshot = {key: list(manager.collection(key)) for key in list(manager.data.keys())}
+    snapshot = {key: copy.deepcopy(list(manager.collection(key))) for key in list(manager.data.keys())}
     api.app._got_first_request = False
     with api.test_client() as test_client:
         yield connexion_test_client_wrapper(test_client)
@@ -533,9 +534,10 @@ def test_delete_free_nomenclature_returns_204_and_404_on_get(client):
     assert get_response.status_code == 404
 
 
-def test_delete_linked_nomenclature_returns_409(client):
+def test_delete_ingredient_nomenclature_cleans_recipe_rows_returns_204(client):
     """
-    Проверка запрета удаления позиции номенклатуры, используемой в строках рецептов (статус 409).
+    Проверка удаления позиции номенклатуры, используемой в строках рецептов (204),
+    и очистки её из состава рецептов пост-процессором.
     """
     # Подготовка
     manager = storage_manager()
@@ -555,11 +557,12 @@ def test_delete_linked_nomenclature_returns_409(client):
     response = client.delete(endpoint)
 
     # Проверки
-    assert response.status_code == 409
-    data = response.get_json()
-    assert "error" in data
-    assert "dependencies" in data
-    assert len(data["dependencies"]) > 0
+    assert response.status_code == 204
+    for recipe in manager.collection(storage_manager.recipe_key()):
+        assert all(
+            getattr(getattr(row, "nomenclature", None), "id", None) != linked_nomenclature.id
+            for row in getattr(recipe, "rows", [])
+        )
 
 
 def test_delete_target_nomenclature_returns_409_with_recipe_dependencies(client):
