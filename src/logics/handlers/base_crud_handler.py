@@ -63,7 +63,7 @@ class base_crud_handler(base_read_handler):
 
         new_id = data.get("id")
         if new_id and str(new_id).strip() != entity_id:
-            deps = self._validator.validate_delete(entity_id, self._storage)
+            deps = self._validator.validate_id_change(entity_id, self._storage)
             if deps:
                 return {
                     "error": "Невозможно изменить код/идентификатор: есть зависимые объекты",

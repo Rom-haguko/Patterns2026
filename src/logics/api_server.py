@@ -7,6 +7,7 @@ from src.dtos.report_type_enum import report_type_enum
 from src.logics.convert_factory import convert_factory
 from src.logics.log_service import log_service
 from src.logics.observer import observer
+from src.logics.recipe_post_processor import recipe_post_processor
 from src.logics.storage_manager import storage_manager
 from src.logics.dependency_validator import entity_dependency_validator
 from src.logics.deserializer_factory import deserializer_factory
@@ -35,6 +36,7 @@ class api_server:
     _deserializer: deserializer_factory = None
     _report_service: report_service = None
     _log_service: log_service = None
+    _recipe_post_processor: recipe_post_processor = None
     _handlers: dict = {}
     _FILTER_METADATA: dict[str, list[str]] = {
         "nomenclature": ["group", "range", "recipe"],
@@ -63,6 +65,8 @@ class api_server:
             cls._report_service = report_service(cls._storage)
         if cls._log_service is None:
             cls._log_service = log_service()
+        if cls._recipe_post_processor is None:
+            cls._recipe_post_processor = recipe_post_processor(cls._storage)
 
         cls._handlers = {
             "range": range_handler(cls._storage, cls._validator, cls._deserializer),

@@ -60,6 +60,13 @@ class event_type:
         return "web_request"
 
     @staticmethod
+    def recipe_cleanup() -> str:
+        """
+        Событие очистки состава рецептов при удалении номенклатуры.
+        """
+        return "recipe_cleanup"
+
+    @staticmethod
     def events() -> dict[str, str]:
         """
         Возвращает словарь всех зарегистрированных типов событий и их описаний.
